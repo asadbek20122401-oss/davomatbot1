@@ -1,55 +1,62 @@
-# 📚 Maktab davomati boti (faqat Telegram)
+# 📚 Maktab davomati: Telegram Mini App + bot
 
-Sayt yo'q, hammasi Telegram ichida.
+**Administrator** ilovaga kirib: ERP'dan sinf va o'quvchilarni yuklaydi, ustozlarga login-parol beradi va ularni sinflarga biriktiradi.
+**Ustoz** o'z login-paroli bilan kiradi va faqat o'z sinfining davomatini belgilaydi.
 
-**Administrator** (`ADMIN_IDS`): sinflar va o'quvchilarni qo'shadi/o'chiradi, davomat belgilaydi, hisobot ko'radi.
-**O'qituvchi** (`TEACHER_IDS`): davomat belgilaydi va hisobot ko'radi.
+Statuslar: ✅ **Keldi** · ❌ **Kelmadi** · 🕒 **Kech keldi** · 📄 **Javob oldi**
 
-## Botda ishlatish
+## Qanday ishlaydi
 
-| Tugma / buyruq | Nima qiladi |
-|---|---|
-| `📋 Davomat` (`/davomat`) | Sinfni tanlaysiz. Hamma avtomatik ✅ turadi, ism ustiga bosib ❌ kelmadi → 🕒 kechikdi qilasiz |
-| `📊 Hisobot` (`/hisobot`) | Bugungi hisobot. Boshqa kun uchun: `/hisobot 2026-12-02` |
-| `⚙️ Sinflar` (`/sinflar`) | Faqat admin: sinf qo'shish, o'quvchilarni yozib qo'shish, o'chirish |
-| `/bekor` | Joriy amalni bekor qiladi |
+- Botga `/start` yozilsa, **«📱 Ilovani ochish»** tugmasi chiqadi (bot menyusida ham «Ilova» tugmasi turadi).
+- Ilova Telegram ichida ochiladi. Xuddi shu manzilni oddiy brauzerda ham ochish mumkin.
+- **ERP'dan yuklash:** ERP'dan o'quvchilar ro'yxatini Excel (.xlsx) yoki CSV qilib yuklab oling. «Sinflar» bo'limiga tashlang. Tizim «Sinf» va «F.I.O.» ustunlarini o'zi topadi, siz tekshirib «Yuklash» bosasiz. Yangi sinflar o'zi yaratiladi, oldindan bor o'quvchilar takrorlanmaydi. Fayl har yangilanganda qayta yuklash mumkin.
+- **Ustoz qo'shish:** «Ustozlar» → «Ustoz qo'shish» → ism, login, parol va qaysi sinflarning o'qituvchisi ekanini belgilang.
+- Ustoz faqat **bugungi** davomatni o'zgartira oladi. Administrator istalgan sanani o'zgartira oladi.
 
-## 1. GitHub'ga yuklash
+## 1. Eski fayllarni yangilash (GitHub)
 
-```bash
-git init
-git add .
-git commit -m "Davomat boti"
-git branch -M main
-git remote add origin https://github.com/FOYDALANUVCHI/maktab-bot.git
-git push -u origin main
+Repozitoriyga (`davomatbot1`) quyidagilarni yuklang: **eskilarini almashtiring**, yangilarini qo'shing.
+
+```
+auth.js  bot.js  db.js  index.js  server.js  package.json  README.md  .env.example  .gitignore
+public/index.html
 ```
 
-`.env` `.gitignore` da, shuning uchun token GitHub'ga ketmaydi.
+Brauzerda: **Add file → Upload files**, fayllarni tashlang (`public` papkasini ham, ichidagi `index.html` bilan), **Commit changes**.
+Railway o'zi qayta quradi.
 
-## 2. Railway'da ishga tushirish
+## 2. Railway sozlamalari
 
-1. [railway.com](https://railway.com) → **New Project** → **Deploy from GitHub repo** → repozitoriyni tanlang.
-2. **+ New** → **Database** → **Add PostgreSQL**.
-3. Bot servisi → **Variables**:
+`davomatbot1` servisi → **Variables**:
 
-   | O'zgaruvchi | Qiymat |
-   |---|---|
-   | `BOT_TOKEN` | BotFather tokeni |
-   | `ADMIN_IDS` | sizning Telegram ID ingiz |
-   | `TEACHER_IDS` | o'qituvchilar ID lari (vergul bilan), bo'sh qoldirish mumkin |
-   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
-   | `TZ_NAME` | `Asia/Tashkent` |
+| O'zgaruvchi | Qiymat |
+|---|---|
+| `BOT_TOKEN` | @BotFather tokeni (allaqachon bor) |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `ADMIN_PASSWORD` | **o'zingiz o'ylab topgan** administrator paroli |
+| `ADMIN_LOGIN` | ixtiyoriy, bo'sh qoldirsangiz `admin` |
+| `TZ_NAME` | `Asia/Tashkent` |
 
-4. Domen kerak emas, bot o'zi Telegram'dan xabarlarni olib turadi.
-5. **Deployments → Logs** da `Bot ishga tushdi: @...` yozuvi chiqsa, tayyor.
+Eski `ADMIN_IDS` va `TEACHER_IDS` endi kerak emas.
 
-## Telegram ID ni qanday bilish
+## 3. Domen berish (majburiy)
 
-Botga `/start` yuboring, u ID ni ko'rsatadi. Birinchi marta `ADMIN_IDS` bo'sh bo'lsa ham `/start` ishlaydi.
-ID ni olib `ADMIN_IDS` ga yozing, Railway qayta ishga tushadi.
+Mini App uchun ochiq manzil kerak:
+`davomatbot1` → **Settings** → **Networking** → **Generate Domain**.
+
+Domen paydo bo'lgach servis o'zi qayta ishga tushadi, bot menyusiga ilova tugmasi ulanadi.
+Domen paydo bo'lmasa, `APP_URL` o'zgaruvchisiga `https://sizning-domen.up.railway.app` ni qo'lda yozing.
+
+## 4. Birinchi kirish
+
+1. Telegram'da botga `/start` → **«📱 Ilovani ochish»**.
+2. Login: `admin`, parol: `ADMIN_PASSWORD` ga yozganingiz.
+3. **Sinflar** → ERP faylini yuklang.
+4. **Ustozlar** → ustoz qo'shing, sinfini belgilang. Login-parolni ustozga o'zingiz berasiz.
 
 ## Muhim
 
-- Bot bir vaqtda **faqat bitta joyda** ishlashi kerak (Railway **yoki** kompyuteringiz). Bir token bilan ikki joyda ishlasa xato chiqadi.
-- Token chiqib ketsa: @BotFather → `/revoke`.
+- Token va parollarni GitHub'ga yoki chatga yozmang, faqat Railway'da turadi.
+- Bot bir vaqtda **faqat bitta joyda** ishlashi kerak.
+- Parol o'zgartirish: Railway'da `ADMIN_PASSWORD` ni almashtirsangiz, administrator paroli yangilanadi. Ustoz paroli «Ustozlar → Tahrirlash» orqali.
+- Ma'lumot bazasi eski versiyadan o'zi yangilanadi, mavjud sinf va o'quvchilar saqlanadi.
