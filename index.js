@@ -6,12 +6,19 @@ const { startBot } = require('./bot');
 async function ensureAdmin() {
   const login = (process.env.ADMIN_LOGIN || 'admin').trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
-  if (password) {
+  const exists = await db.hasAdmin();
+  // ADMIN_PASSWORD faqat birinchi yaratishda ishlatiladi. Ilovada o'zgartirilgan
+  // login-parol qayta ishga tushganda bekor bo'lmaydi.
+  // Parolni unutsangiz: Railway'da ADMIN_RESET=true qo'ying, kirgach o'chiring.
+  if (!exists || process.env.ADMIN_RESET === 'true') {
+    if (!password) {
+      console.error("ADMIN_PASSWORD o'rnatilmagan. Railway > Variables ga ADMIN_PASSWORD qo'shing.");
+      process.exit(1);
+    }
     await db.upsertAdmin(login, await auth.hashPassword(password), 'Administrator');
     console.log(`Administrator tayyor. Login: ${login}`);
-  } else if (!(await db.hasAdmin())) {
-    console.error("ADMIN_PASSWORD o'rnatilmagan. Railway > Variables ga ADMIN_PASSWORD qo'shing.");
-    process.exit(1);
+  } else {
+    console.log('Administrator bazada mavjud (login-parol ilovada boshqariladi).');
   }
 }
 

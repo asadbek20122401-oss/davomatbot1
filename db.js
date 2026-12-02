@@ -249,6 +249,53 @@ async function markUnmarked(classId, date, status, userId) {
   return r.rowCount;
 }
 
+// ---------- Nazorat: ustozlar davomatni topshirdimi ----------
+// Sinf "topshirilgan" = sinfda o'quvchi bor va hammasi belgilangan
+async function supervision(date) {
+  const r = await q(
+    `select u.id as user_id, u.login, u.full_name,
+       c.id as class_id, c.name as class_name,
+       count(s.id)::int as total,
+       count(a.student_id)::int as marked,
+       max(a.updated_at) as last_at
+     from users u
+     left join teacher_classes tc on tc.user_id = u.id
+     left join classes c on c.id = tc.class_id
+     left join students s on s.class_id = c.id
+     left join attendance a on a.student_id = s.id and a.date = $1
+     where u.role = 'teacher'
+     group by u.id, c.id
+     order by u.full_name, ${CLASS_ORDER}`,
+    [date]
+  );
+  const map = new Map();
+  for (const row of r.rows) {
+    let t = map.get(row.user_id);
+    if (!t) {
+      t = { id: row.user_id, login: row.login, full_name: row.full_name, classes: [], last_at: null };
+      map.set(row.user_id, t);
+    }
+    if (row.class_id) {
+      t.classes.push({ class_id: row.class_id, class_name: row.class_name, total: row.total, marked: row.marked });
+      if (row.last_at && (!t.last_at || row.last_at > t.last_at)) t.last_at = row.last_at;
+    }
+  }
+  return [...map.values()].map((t) => {
+    const withStudents = t.classes.filter((c) => c.total > 0);
+    let status = 'none'; // sinf yoki o'quvchi biriktirilmagan
+    if (withStudents.length) status = withStudents.every((c) => c.marked === c.total) ? 'done' : 'pending';
+    return { ...t, status };
+  });
+}
+
+async function updateAdmin(id, { login, passwordHash }) {
+  await q(
+    `update users set login = coalesce($2, login), password_hash = coalesce($3, password_hash)
+     where id = $1 and role = 'admin'`,
+    [id, login ?? null, passwordHash ?? null]
+  );
+}
+
 // ---------- Hisobot ----------
 async function report(date, classIds = null) {
   const r = await q(
@@ -279,5 +326,5 @@ module.exports = {
   listTeachers, teacherClassIds, setTeacherClasses,
   listClasses, addClass, delClass, getClass,
   listStudents, addStudents, delStudent, studentClassId, importRows,
-  getAttendance, setStatus, markUnmarked, report,
+  getAttendance, setStatus, markUnmarked, report, supervision, updateAdmin,
 };

@@ -112,7 +112,7 @@ function createApp() {
   app.use('/api', requireAuth);
 
   app.get('/api/me', wrap(async (req, res) => {
-    res.json({ user: publicUser(req.user), today: db.today() });
+    res.json({ user: publicUser(req.user), today: db.today(), tz: process.env.TZ_NAME || 'Asia/Tashkent' });
   }));
 
   // ---------- Sinflar ----------
@@ -193,6 +193,34 @@ function createApp() {
   app.get('/api/report', wrap(async (req, res) => {
     const date = parseDate(req.query.date || db.today());
     res.json(await db.report(date, await classScope(req.user)));
+  }));
+
+  // ---------- Nazorat (admin): kim davomatni topshirdi ----------
+  app.get('/api/supervision', adminOnly, wrap(async (req, res) => {
+    const date = parseDate(req.query.date || db.today());
+    res.json(await db.supervision(date));
+  }));
+
+  // ---------- Admin hisobi: login va parolni o'zgartirish ----------
+  app.post('/api/account', adminOnly, wrap(async (req, res) => {
+    const current = String(req.body.current_password || '');
+    const newLogin = String(req.body.new_login || '').trim().toLowerCase();
+    const newPassword = String(req.body.new_password || '');
+    if (!current) throw new HttpError(400, 'Joriy parolni kiriting');
+    if (!(await auth.verifyPassword(current, req.user.password_hash))) throw new HttpError(403, "Joriy parol noto'g'ri");
+    let login = null;
+    if (newLogin && newLogin !== req.user.login) {
+      if (!/^[a-z0-9._-]{3,32}$/.test(newLogin)) throw new HttpError(400, 'Login 3-32 belgi: lotin harflari, raqam, nuqta, chiziq');
+      login = newLogin;
+    }
+    let passwordHash = null;
+    if (newPassword) {
+      if (newPassword.length < 8) throw new HttpError(400, "Yangi parol kamida 8 belgidan iborat bo'lsin");
+      passwordHash = await auth.hashPassword(newPassword);
+    }
+    if (!login && !passwordHash) throw new HttpError(400, "O'zgartirish uchun yangi login yoki parol kiriting");
+    await db.updateAdmin(req.user.id, { login, passwordHash });
+    res.json({ ok: true, login: login || req.user.login });
   }));
 
   // ---------- Ustozlar (admin) ----------
