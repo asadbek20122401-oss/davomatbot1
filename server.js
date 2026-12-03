@@ -50,7 +50,13 @@ function noteFail(key) {
   if (!a || Date.now() - a.t > 15 * 60 * 1000) attempts.set(key, { n: 1, t: Date.now() });
   else a.n++;
 }
-const DUMMY_HASH = '00'.repeat(16) + ':' + '00'.repeat(64);
+function fmtTime(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleTimeString('en-GB', {
+    timeZone: process.env.TZ_NAME || 'Asia/Tashkent', hour: '2-digit', minute: '2-digit',
+  });
+}
+const DUMMY_HASH ='00'.repeat(16) + ':' + '00'.repeat(64);
 
 function createApp() {
   const app = express();
@@ -112,7 +118,7 @@ function createApp() {
   app.use('/api', requireAuth);
 
   app.get('/api/me', wrap(async (req, res) => {
-    res.json({ user: publicUser(req.user), today: db.today(), tz: process.env.TZ_NAME || 'Asia/Tashkent' });
+    res.json({ user: publicUser(req.user), today: db.today() });
   }));
 
   // ---------- Sinflar ----------
@@ -195,34 +201,6 @@ function createApp() {
     res.json(await db.report(date, await classScope(req.user)));
   }));
 
-  // ---------- Nazorat (admin): kim davomatni topshirdi ----------
-  app.get('/api/supervision', adminOnly, wrap(async (req, res) => {
-    const date = parseDate(req.query.date || db.today());
-    res.json(await db.supervision(date));
-  }));
-
-  // ---------- Admin hisobi: login va parolni o'zgartirish ----------
-  app.post('/api/account', adminOnly, wrap(async (req, res) => {
-    const current = String(req.body.current_password || '');
-    const newLogin = String(req.body.new_login || '').trim().toLowerCase();
-    const newPassword = String(req.body.new_password || '');
-    if (!current) throw new HttpError(400, 'Joriy parolni kiriting');
-    if (!(await auth.verifyPassword(current, req.user.password_hash))) throw new HttpError(403, "Joriy parol noto'g'ri");
-    let login = null;
-    if (newLogin && newLogin !== req.user.login) {
-      if (!/^[a-z0-9._-]{3,32}$/.test(newLogin)) throw new HttpError(400, 'Login 3-32 belgi: lotin harflari, raqam, nuqta, chiziq');
-      login = newLogin;
-    }
-    let passwordHash = null;
-    if (newPassword) {
-      if (newPassword.length < 8) throw new HttpError(400, "Yangi parol kamida 8 belgidan iborat bo'lsin");
-      passwordHash = await auth.hashPassword(newPassword);
-    }
-    if (!login && !passwordHash) throw new HttpError(400, "O'zgartirish uchun yangi login yoki parol kiriting");
-    await db.updateAdmin(req.user.id, { login, passwordHash });
-    res.json({ ok: true, login: login || req.user.login });
-  }));
-
   // ---------- Ustozlar (admin) ----------
   app.get('/api/teachers', adminOnly, wrap(async (req, res) => {
     res.json(await db.listTeachers());
@@ -256,6 +234,56 @@ function createApp() {
     const n = await db.deleteTeacher(toInt(req.params.id));
     if (!n) throw new HttpError(404, 'Ustoz topilmadi');
     res.json({ ok: true });
+  }));
+
+  // ---------- Nazorat (admin): kim davomatni topshirdi ----------
+  app.get('/api/monitor', adminOnly, wrap(async (req, res) => {
+    const date = parseDate(req.query.date || db.today());
+    const { rows, unassigned } = await db.monitor(date);
+    const byTeacher = new Map();
+    for (const r of rows) {
+      if (!byTeacher.has(r.user_id)) {
+        byTeacher.set(r.user_id, { id: r.user_id, full_name: r.full_name, login: r.login, classes: [] });
+      }
+      if (r.class_id) {
+        byTeacher.get(r.user_id).classes.push({
+          id: r.class_id, name: r.class_name, total: r.total, marked: r.marked, last: fmtTime(r.last_marked),
+        });
+      }
+    }
+    const rank = { missing: 0, noclass: 1, empty: 2, done: 3 };
+    const teachers = [...byTeacher.values()].map((t) => {
+      t.classes.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+      const withStudents = t.classes.filter((c) => c.total > 0);
+      let status = 'done';
+      if (!t.classes.length) status = 'noclass';
+      else if (!withStudents.length) status = 'empty';
+      else if (withStudents.some((c) => c.marked < c.total)) status = 'missing';
+      return { ...t, status };
+    }).sort((a, b) => rank[a.status] - rank[b.status] || a.full_name.localeCompare(b.full_name));
+    res.json({ date, teachers, unassigned });
+  }));
+
+  // ---------- Administrator akkaunti: login va parolni almashtirish ----------
+  app.patch('/api/account', adminOnly, wrap(async (req, res) => {
+    const key = `acct|${req.user.id}`;
+    if (isLimited(key)) throw new HttpError(429, "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring");
+    const current = String(req.body.current_password || '');
+    if (!(await auth.verifyPassword(current, req.user.password_hash))) {
+      noteFail(key);
+      throw new HttpError(403, "Joriy parol noto'g'ri");
+    }
+    attempts.delete(key);
+    const login = req.body.login != null ? String(req.body.login).trim().toLowerCase() : req.user.login;
+    if (!/^[a-z0-9._-]{3,32}$/.test(login)) throw new HttpError(400, 'Login 3-32 belgi: lotin harflari, raqam, nuqta, chiziq');
+    let passwordHash = null;
+    if (req.body.password) {
+      const pw = String(req.body.password);
+      if (pw.length < 8) throw new HttpError(400, "Administrator paroli kamida 8 belgidan iborat bo'lsin");
+      passwordHash = await auth.hashPassword(pw);
+    }
+    const updated = await db.updateAccount(req.user.id, { login, passwordHash });
+    res.json({ user: publicUser(updated) });
   }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi' }));

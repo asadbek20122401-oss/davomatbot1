@@ -12,6 +12,7 @@ Statuslar: ✅ **Keldi** · ❌ **Kelmadi** · 🕒 **Kech keldi** · 📄 **Jav
 - **ERP'dan yuklash:** ERP'dan o'quvchilar ro'yxatini Excel (.xlsx) yoki CSV qilib yuklab oling. «Sinflar» bo'limiga tashlang. Tizim «Sinf» va «F.I.O.» ustunlarini o'zi topadi, siz tekshirib «Yuklash» bosasiz. Yangi sinflar o'zi yaratiladi, oldindan bor o'quvchilar takrorlanmaydi. Fayl har yangilanganda qayta yuklash mumkin.
 - **Ustoz qo'shish:** «Ustozlar» → «Ustoz qo'shish» → ism, login, parol va qaysi sinflarning o'qituvchisi ekanini belgilang.
 - Ustoz faqat **bugungi** davomatni o'zgartira oladi. Administrator istalgan sanani o'zgartira oladi.
+- **Nazorat (faqat administrator):** har bir ustoz kartada ko'rinadi. Biriktirilgan sinflardagi hamma o'quvchi belgilanmaguncha ustoz **🔴 qizil** ("Topshirmadi" yoki "To'liq emas"), hammasi belgilangach **🟢 yashil**. Qizillar ro'yxat boshida turadi, menyuda esa qizil nishonda soni ko'rinadi. Sahifa har daqiqada o'zi yangilanadi. O'tgan kunlarni sana bo'yicha ham ko'rish mumkin.
 
 ## 1. Eski fayllarni yangilash (GitHub)
 
@@ -33,8 +34,8 @@ Railway o'zi qayta quradi.
 |---|---|
 | `BOT_TOKEN` | @BotFather tokeni (allaqachon bor) |
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
-| `ADMIN_PASSWORD` | **o'zingiz o'ylab topgan** administrator paroli |
-| `ADMIN_LOGIN` | ixtiyoriy, bo'sh qoldirsangiz `admin` |
+| `ADMIN_PASSWORD` | **o'zingiz o'ylab topgan** administrator paroli (faqat birinchi marta kerak) |
+| `ADMIN_LOGIN` | ixtiyoriy, bo'sh qoldirsangiz `admin` (keyin ilovadan o'zgartirasiz) |
 | `TZ_NAME` | `Asia/Tashkent` |
 
 Eski `ADMIN_IDS` va `TEACHER_IDS` endi kerak emas.
@@ -58,5 +59,8 @@ Domen paydo bo'lmasa, `APP_URL` o'zgaruvchisiga `https://sizning-domen.up.railwa
 
 - Token va parollarni GitHub'ga yoki chatga yozmang, faqat Railway'da turadi.
 - Bot bir vaqtda **faqat bitta joyda** ishlashi kerak.
-- Parol o'zgartirish: Railway'da `ADMIN_PASSWORD` ni almashtirsangiz, administrator paroli yangilanadi. Ustoz paroli «Ustozlar → Tahrirlash» orqali.
+- **Administrator login va parolini almashtirish:** ilovada chap pastdagi **Profil** tugmasi (telefonda tepadagi 👤 belgisi). Joriy parolni kiritib tasdiqlaysiz.
+- `ADMIN_PASSWORD` faqat **birinchi marta** administrator yaratishda ishlatiladi. Keyin Railway'da uni o'zgartirsangiz, parol **o'zgarmaydi**. Ilovadagi Profil'dan o'zgartirganingiz saqlanib qoladi.
+- **Admin parolini unutsangiz:** Railway'da `ADMIN_LOGIN`, `ADMIN_PASSWORD` va `ADMIN_RESET` = `true` yozing. Servis qayta ishga tushgach kirib, **`ADMIN_RESET` ni o'chirib tashlang**.
+- Ustoz paroli: «Ustozlar → Tahrirlash» orqali.
 - Ma'lumot bazasi eski versiyadan o'zi yangilanadi, mavjud sinf va o'quvchilar saqlanadi.
