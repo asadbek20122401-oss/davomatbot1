@@ -187,6 +187,19 @@ dialog::backdrop { background: rgba(10,15,30,.55); }
 .dlg h2 { font-size: 19px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+.nav button { position: relative; }
+.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11.5px; font-weight: 800; display: inline-grid; place-items: center; margin-left: auto; }
+.tools { display: none; gap: 8px; }
+.icon-btn { width: 42px; padding: 0; }
+.mon { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); border-left: 5px solid var(--line); background: var(--surface); margin-bottom: 10px; }
+.mon.missing { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 45%, transparent); border-left-color: var(--bad); }
+.mon.done { border-left-color: var(--ok); }
+.mon .info { flex: 1; min-width: 220px; }
+.mon .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mon .state { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.mon.missing .dot { background: var(--bad); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 25%, transparent); }
+.mon.done .dot { background: var(--ok); }
 .empty { text-align: center; padding: 46px 20px; color: var(--muted); display: grid; gap: 10px; justify-items: center; }
 .empty .ico { width: 58px; height: 58px; border-radius: 16px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; }
 .empty .ico svg { width: 26px; height: 26px; } .empty h3 { color: var(--text); font-size: 17px; }
@@ -205,8 +218,9 @@ dialog::backdrop { background: rgba(10,15,30,.55); }
   .sidebar .logo, .side-foot .label, .who { display: none; }
   .nav { grid-auto-flow: column; grid-auto-columns: 1fr; flex: 1; }
   .nav button { flex-direction: column; gap: 2px; height: 52px; justify-content: center; font-size: 11px; padding: 0 2px; text-align: center; }
-  .side-foot { margin: 0; grid-auto-flow: column; }
-  .side-foot .btn { width: 44px; padding: 0; justify-content: center; height: 52px; border: 0; background: transparent; }
+  .side-foot { display: none; }
+  .tools { display: flex; }
+  .nav button .badge { position: absolute; top: 3px; left: calc(50% + 6px); margin: 0; }
   .main { padding: 18px 14px 100px; } .topbar h1 { font-size: 23px; }
   .toasts { bottom: 86px; right: 12px; left: 12px; }
 }
@@ -216,6 +230,8 @@ dialog::backdrop { background: rgba(10,15,30,.55); }
   .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; } .seg button { justify-content: center; height: 38px; }
   .toolbar .field { flex: 1; min-width: 130px; }
 }
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) { .stats.three { grid-template-columns: 1fr 1fr; } .stats.three .stat:last-child { grid-column: 1 / -1; } }
 @media print { .sidebar, .toolbar, .toasts, .no-print { display: none !important; } .shell { display: block; } body { background: #fff; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -258,14 +274,22 @@ dialog::backdrop { background: rgba(10,15,30,.55); }
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
       <div class="who" id="who"></div>
-      <button class="btn btn-ghost" id="themeBtn" aria-label="Mavzu"><span data-icon="moon" id="themeIco"></span><span class="label">Mavzu</span></button>
-      <button class="btn btn-ghost" id="logout" aria-label="Chiqish"><span data-icon="logout"></span><span class="label">Chiqish</span></button>
+      <button class="btn btn-ghost" data-act="theme" aria-label="Mavzu"><span class="theme-ico" data-icon="moon"></span><span class="label">Mavzu</span></button>
+      <button class="btn btn-ghost" data-act="profile" data-admin hidden aria-label="Profil"><span data-icon="user"></span><span class="label">Profil</span></button>
+      <button class="btn btn-ghost" data-act="logout" aria-label="Chiqish"><span data-icon="logout"></span><span class="label">Chiqish</span></button>
     </div>
   </aside>
   <main class="main">
     <div class="topbar">
       <div><h1 id="pageTitle"></h1><p id="pageSub"></p></div>
-      <div class="date-chip"><span data-icon="calendar"></span><span id="todayLabel"></span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="date-chip"><span data-icon="calendar"></span><span id="todayLabel"></span></div>
+        <div class="tools">
+          <button class="btn btn-ghost icon-btn" data-act="theme" aria-label="Mavzu"><span class="theme-ico" data-icon="moon"></span></button>
+          <button class="btn btn-ghost icon-btn" data-act="profile" data-admin hidden aria-label="Profil"><span data-icon="user"></span></button>
+          <button class="btn btn-ghost icon-btn" data-act="logout" aria-label="Chiqish"><span data-icon="logout"></span></button>
+        </div>
+      </div>
     </div>
     <div id="view"></div>
   </main>
@@ -369,10 +393,9 @@ const isAdmin = () => state.user && state.user.role === 'admin';
 /* ---------- Mavzu ---------- */
 function applyTheme(t) {
   document.documentElement.dataset.theme = t; store.set('theme', t);
-  const el = $('#themeIco'); if (el) el.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
+  document.querySelectorAll('.theme-ico').forEach((el) => { el.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); });
 }
 applyTheme(store.get('theme') || ((tg && tg.colorScheme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')));
-$('#themeBtn').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
 /* ---------- Kirish ---------- */
 hydrateIcons();
@@ -394,7 +417,6 @@ function logout() {
   token = ''; store.del('token'); state.user = null;
   $('#app').hidden = true; $('#login').hidden = false;
 }
-$('#logout').addEventListener('click', logout);
 
 /* ---------- Navigatsiya ---------- */
 const NAV = [
@@ -402,11 +424,12 @@ const NAV = [
   { id: 'attendance', label: 'Davomat', ico: 'check', title: 'Davomat belgilash', sub: "Sinfni tanlang va o'quvchilarni belgilang" },
   { id: 'manage', label: 'Sinflar', ico: 'book', title: "Sinflar va o'quvchilar", sub: "ERP'dan yuklang yoki qo'lda qo'shing", admin: true },
   { id: 'teachers', label: 'Ustozlar', ico: 'users', title: 'Ustozlar', sub: "Login, parol va biriktirilgan sinflar", admin: true },
+  { id: 'monitor', label: 'Nazorat', ico: 'eye', title: 'Davomat nazorati', sub: "Qaysi ustoz davomatni topshirdi, qaysi biri yo'q", admin: true },
   { id: 'report', label: 'Hisobot', ico: 'chart', title: 'Hisobotlar', sub: "Istalgan kun bo'yicha umumiy ko'rsatkichlar" },
 ];
 function buildNav() {
   $('#nav').innerHTML = NAV.filter((n) => !n.admin || isAdmin())
-    .map((n) => `<button data-view="${n.id}"><span data-icon="${n.ico}"></span><span class="label">${n.label}</span></button>`).join('');
+    .map((n) => `<button data-view="${n.id}"><span data-icon="${n.ico}"></span><span class="label">${n.label}</span>${n.id === 'monitor' ? '<span class="badge" id="monBadge" hidden></span>' : ''}</button>`).join('');
   hydrateIcons($('#nav'));
 }
 $('#nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
@@ -416,6 +439,8 @@ async function go(view) {
   if (!meta || (meta.admin && !isAdmin())) view = 'dashboard';
   const m = NAV.find((n) => n.id === view);
   state.view = view;
+  clearInterval(monTimer);
+  if (isAdmin() && view !== 'monitor') refreshBadge();
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   $('#pageTitle').textContent = m.title; $('#pageSub').textContent = m.sub;
   $('#view').innerHTML = '<div style="display:grid;gap:12px"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>';
@@ -424,6 +449,7 @@ async function go(view) {
     if (view === 'attendance') await renderAttendance();
     if (view === 'manage') await renderManage();
     if (view === 'teachers') await renderTeachers();
+    if (view === 'monitor') await renderMonitor();
     if (view === 'report') await renderReport();
   } catch (e) { /* xato toast orqali ko'rsatilgan */ }
   hydrateIcons($('#view'));
@@ -682,6 +708,79 @@ function teacherDialog(t) {
   d.showModal();
 }
 
+/* ---------- Nazorat: kim davomatni topshirdi ---------- */
+let monTimer = null;
+function setBadge(n) {
+  const el = $('#monBadge'); if (!el || n == null) return;
+  el.textContent = n; el.hidden = !n;
+}
+async function refreshBadge() {
+  try {
+    const d = await api('/monitor?date=' + state.today);
+    setBadge(d.teachers.filter((t) => t.status === 'missing').length);
+  } catch (e) { /* jim */ }
+}
+async function renderMonitor() {
+  $('#view').innerHTML = `
+    <div class="toolbar no-print">
+      <div class="field"><label for="monDate">Sana</label><input class="input" type="date" id="monDate" value="${state.monDate}"></div>
+      <span class="muted" style="font-size:13px;align-self:center">Har daqiqada o'zi yangilanadi</span>
+    </div>
+    <div id="monBody"></div>`;
+  paintMonitor(await api('/monitor?date=' + state.monDate));
+  hydrateIcons($('#view'));
+  clearInterval(monTimer);
+  monTimer = setInterval(async () => {
+    if (state.view !== 'monitor' || document.hidden) return;
+    try { paintMonitor(await api('/monitor?date=' + state.monDate)); hydrateIcons($('#monBody')); } catch (e) { /* jim */ }
+  }, 60000);
+}
+function paintMonitor(d) {
+  const miss = d.teachers.filter((t) => t.status === 'missing').length;
+  const done = d.teachers.filter((t) => t.status === 'done').length;
+  if (d.date === state.today) setBadge(miss);
+  const chip = (c) => {
+    if (!c.total) return `<span class="pill neutral">${esc(c.name)} · o'quvchi yo'q</span>`;
+    const full = c.marked >= c.total;
+    return `<span class="pill ${full ? 'ok' : 'bad'}">${esc(c.name)} · ${c.marked}/${c.total}${c.marked && c.last ? ' · ' + esc(c.last) : ''}</span>`;
+  };
+  const teacher = (t) => {
+    const marked = t.classes.reduce((a, c) => a + c.marked, 0);
+    const label = { missing: marked ? "To'liq emas" : 'Topshirmadi', done: 'Topshirdi', noclass: 'Sinf biriktirilmagan', empty: "O'quvchisiz sinf" }[t.status];
+    const tone = { missing: 'bad', done: 'ok', noclass: 'neutral', empty: 'neutral' }[t.status];
+    return `<div class="mon ${t.status}">
+      <span class="avatar" style="background:${avatarColor(t.full_name)}">${esc(initials(t.full_name))}</span>
+      <div class="info"><strong>${esc(t.full_name)}</strong> <span class="muted">· ${esc(t.login)}</span>
+        <div class="chips">${t.classes.map(chip).join('') || '<span class="muted" style="font-size:13px">Sinf biriktirilmagan</span>'}</div></div>
+      <div class="state"><span class="dot"></span><span class="pill ${tone}">${label}</span></div>
+    </div>`;
+  };
+  const un = d.unassigned.filter((c) => c.total > 0);
+  $('#monBody').innerHTML = !d.teachers.length
+    ? `<div class="card">${emptyBox('users', "Hali ustoz yo'q", "Ustoz qo'shing va sinfini belgilang, shunda bu yerda nazorat ko'rinadi.", '<button class="btn btn-primary" data-go="teachers">Ustozlarga o\'tish</button>')}</div>`
+    : `<div class="stats three">
+        <div class="card stat"><div class="stat-ico bad">${icon('x')}</div><div><b>${miss}</b><span>Topshirmagan</span></div></div>
+        <div class="card stat"><div class="stat-ico ok">${icon('tick')}</div><div><b>${done}</b><span>Topshirgan</span></div></div>
+        <div class="card stat"><div class="stat-ico total">${icon('users')}</div><div><b>${d.teachers.length}</b><span>Jami ustoz</span></div></div>
+      </div>
+      ${d.teachers.map(teacher).join('')}
+      ${un.length ? `<div class="card card-pad" style="margin-top:14px"><div class="card-head"><h2>O'qituvchisi biriktirilmagan sinflar</h2></div>
+        <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${un.map(chip).join('')}</div></div>` : ''}`;
+}
+
+/* ---------- Profil (administrator) ---------- */
+function profileDialog() {
+  const d = $('#dlg');
+  d.innerHTML = `<form class="dlg" id="profileForm" method="dialog" autocomplete="off">
+    <h2>Administrator profili</h2>
+    <div class="field"><label for="pLogin">Login</label><input class="input" id="pLogin" required minlength="3" maxlength="32" autocapitalize="none" spellcheck="false" value="${esc(state.user.login || '')}"></div>
+    <div class="field"><label for="pNew">Yangi parol (o'zgartirmasangiz bo'sh qoldiring)</label><input class="input" id="pNew" type="password" minlength="8" maxlength="64" placeholder="kamida 8 belgi" autocomplete="new-password"></div>
+    <div class="field"><label for="pCur">Joriy parol (tasdiqlash uchun)</label><input class="input" id="pCur" type="password" required autocomplete="current-password"></div>
+    <div class="dlg-actions"><button type="button" class="btn btn-ghost" id="dlgCancel">Bekor qilish</button><button type="submit" class="btn btn-primary">Saqlash</button></div>
+  </form>`;
+  d.showModal();
+}
+
 /* ---------- Hisobot ---------- */
 async function renderReport() {
   state.rep = await api('/report?date=' + state.repDate);
@@ -717,6 +816,13 @@ function downloadCSV() {
 const rerender = async () => { await go(state.view); };
 document.addEventListener('click', async (e) => {
   const t = e.target;
+  const act = t.closest('[data-act]');
+  if (act) {
+    if (act.dataset.act === 'theme') applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    if (act.dataset.act === 'logout') logout();
+    if (act.dataset.act === 'profile' && isAdmin()) profileDialog();
+    return;
+  }
   const goBtn = t.closest('[data-go]'); if (goBtn) return go(goBtn.dataset.go);
   const take = t.closest('[data-take]'); if (take) { state.attClass = Number(take.dataset.take); return go('attendance'); }
 
@@ -788,6 +894,19 @@ document.addEventListener('submit', async (e) => {
     const r = await api('/students', 'POST', { class_id: state.manageClass, names: $('#studentNames').value });
     toast(`${r.added} ta o'quvchi qo'shildi${r.skipped ? `, ${r.skipped} tasi oldindan bor` : ''}`); return rerender();
   }
+  if (id === 'profileForm') {
+    e.preventDefault();
+    const body = { current_password: $('#pCur').value, login: $('#pLogin').value };
+    if ($('#pNew').value) body.password = $('#pNew').value;
+    const loginChanged = body.login.trim().toLowerCase() !== state.user.login;
+    try {
+      const r = await api('/account', 'PATCH', body);
+      state.user = r.user;
+      $('#dlg').close();
+      toast(loginChanged || body.password ? "Saqlandi. Keyingi kirishda yangi login-paroldan foydalaning" : 'Saqlandi');
+    } catch (err) { /* xato toast orqali */ }
+    return;
+  }
   if (id === 'teacherForm') {
     e.preventDefault();
     const d = $('#dlg'), tid = d.dataset.teacher;
@@ -805,6 +924,7 @@ document.addEventListener('change', async (e) => {
   const id = e.target.id;
   if (id === 'attClass') { state.attClass = Number(e.target.value); await loadAttendance(); }
   if (id === 'attDate') { state.attDate = e.target.value || state.today; await loadAttendance(); }
+  if (id === 'monDate') { state.monDate = e.target.value || state.today; await renderMonitor(); }
   if (id === 'repDate') { state.repDate = e.target.value || state.today; await renderReport(); hydrateIcons($('#view')); }
   if (id === 'impFile') { await handleFile(e.target.files[0]); e.target.value = ''; }
   if (state.imp && (id === 'impCls' || id === 'impName' || id === 'impHeader')) {
@@ -833,11 +953,13 @@ document.addEventListener('input', (e) => {
 async function boot() {
   try {
     const me = await api('/me');
-    state.user = me.user; state.today = state.attDate = state.repDate = me.today;
+    state.user = me.user; state.today = state.attDate = state.repDate = state.monDate = me.today;
     $('#todayLabel').textContent = fmtDate(me.today);
     $('#who').innerHTML = `<b>${esc(me.user.full_name)}</b>${me.user.role === 'admin' ? 'Boshqaruvchi' : 'Ustoz'}`;
     $('#login').hidden = true; $('#app').hidden = false;
-    buildNav(); hydrateIcons(); applyTheme(document.documentElement.dataset.theme);
+    buildNav();
+    document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = !isAdmin(); });
+    hydrateIcons(); applyTheme(document.documentElement.dataset.theme);
     await go('dashboard');
   } catch (e) { /* 401 bo'lsa kirish ekrani ko'rinadi */ }
 }
